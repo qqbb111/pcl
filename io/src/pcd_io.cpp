@@ -438,7 +438,17 @@ pcl::PCDReader::readHeader (const std::string &file_name, pcl::PCLPointCloud2 &c
                             Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, 
                             int &pcd_version, int &data_type, unsigned int &data_idx, const int offset)
 {
-  if (file_name.empty ())
+  return readHeader (pcl_fs::path (file_name), cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDReader::readHeader (const pcl_fs::path &path, pcl::PCLPointCloud2 &cloud,
+                            Eigen::Vector4f &origin, Eigen::Quaternionf &orientation,
+                            int &pcd_version, int &data_type, unsigned int &data_idx, const int offset)
+{
+  const auto& file_name = io::detail::pcdFileName (path);
+  if (path.empty ())
   {
     PCL_ERROR ("[pcl::PCDReader::readHeader] No file name given!\n");
     return (-1);
@@ -447,7 +457,7 @@ pcl::PCDReader::readHeader (const std::string &file_name, pcl::PCLPointCloud2 &c
   // Open file in binary mode to avoid problem of
   // std::getline() corrupting the result of ifstream::tellg()
   std::ifstream fs;
-  fs.open (file_name.c_str (), std::ios::binary);
+  fs.open (path.c_str (), std::ios::binary);
 
   if (!fs.good ())
   {
@@ -492,6 +502,19 @@ pcl::PCDReader::readHeader (const std::string &file_name, pcl::PCLPointCloud2 &c
   unsigned int data_idx = 0;
 
   return readHeader (file_name, cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDReader::readHeader (const pcl_fs::path &path, pcl::PCLPointCloud2 &cloud, const int offset)
+{
+  Eigen::Vector4f origin = Eigen::Vector4f::Zero ();
+  Eigen::Quaternionf orientation = Eigen::Quaternionf::Identity ();
+  int pcd_version = 0;
+  int data_type = 0;
+  unsigned int data_idx = 0;
+
+  return readHeader (path, cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -735,16 +758,36 @@ pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
                       Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version, 
                       const int offset)
 {
+  return readImpl (file_name, cloud, origin, orientation, pcd_version, offset);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDReader::read (const pcl_fs::path &path, pcl::PCLPointCloud2 &cloud,
+                      Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version,
+                      const int offset)
+{
+  return readImpl (path, cloud, origin, orientation, pcd_version, offset);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+template <typename FileName> int
+pcl::PCDReader::readImpl (const FileName &name, pcl::PCLPointCloud2 &cloud,
+                          Eigen::Vector4f &origin, Eigen::Quaternionf &orientation,
+                          int &pcd_version, const int offset)
+{
+  const pcl_fs::path &path = name;
+  const auto& file_name = io::detail::pcdFileName (path);
   pcl::console::TicToc tt;
   tt.tic ();
 
-  if (file_name.empty ())
+  if (path.empty ())
   {
     PCL_ERROR ("[pcl::PCDReader::read] No file name given!\n");
     return (-1);
   }
 
-  if (!pcl_fs::exists (file_name))
+  if (!pcl_fs::exists (path))
   {
     PCL_ERROR ("[pcl::PCDReader::read] Could not find file '%s'.\n", file_name.c_str ());
     return (-1);
@@ -753,7 +796,8 @@ pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
   int data_type;
   unsigned int data_idx;
 
-  int res = readHeader (file_name, cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
+  // Keep virtual readHeader dispatch for callers of the string overload.
+  int res = readHeader (name, cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
 
   if (res < 0)
     return (res);
@@ -763,7 +807,7 @@ pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
   {
     // Re-open the file (readHeader closes it)
     std::ifstream fs;
-    fs.open (file_name.c_str ());
+    fs.open (path.c_str ());
     if (!fs.is_open () || fs.fail ())
     {
       PCL_ERROR ("[pcl::PCDReader::read] Could not open file %s.\n", file_name.c_str ());
@@ -783,7 +827,7 @@ pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
   /// We must re-open the file and read with mmap () for binary
   {
     // Open for reading
-    int fd = io::raw_open (file_name.c_str (), O_RDONLY);
+    int fd = io::raw_open (path.c_str (), O_RDONLY);
     if (fd == -1)
     {
       PCL_ERROR ("[pcl::PCDReader::read] Failure to open file %s\n", file_name.c_str () );
@@ -888,11 +932,19 @@ pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
 int
 pcl::PCDReader::read (const std::string &file_name, pcl::PCLPointCloud2 &cloud, const int offset)
 {
+  const int res = FileReader::read (file_name, cloud, offset);
+  return res < 0 ? res : 0;
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDReader::read (const pcl_fs::path &path, pcl::PCLPointCloud2 &cloud, const int offset)
+{
   int pcd_version;
   Eigen::Vector4f origin;
   Eigen::Quaternionf orientation;
   // Load the data
-  int res = read (file_name, cloud, origin, orientation, pcd_version, offset);
+  int res = read (path, cloud, origin, orientation, pcd_version, offset);
 
   if (res < 0)
     return (res);
@@ -1164,6 +1216,16 @@ pcl::PCDWriter::writeASCII (const std::string &file_name, const pcl::PCLPointClo
                             const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation,
                             const int precision)
 {
+  return writeASCII (pcl_fs::path (file_name), cloud, origin, orientation, precision);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDWriter::writeASCII (const pcl_fs::path &path, const pcl::PCLPointCloud2 &cloud,
+                            const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation,
+                            const int precision)
+{
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.data.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeASCII] Input point cloud has no data!\n");
@@ -1177,7 +1239,7 @@ pcl::PCDWriter::writeASCII (const std::string &file_name, const pcl::PCLPointClo
   std::ofstream fs;
   fs.precision (precision);
   fs.imbue (std::locale::classic ());
-  fs.open (file_name.c_str (), std::ios::binary);      // Open file
+  fs.open (path.c_str (), std::ios::binary);      // Open file
   if (!fs.is_open () || fs.fail ())
   {
     PCL_ERROR("[pcl::PCDWriter::writeASCII] Could not open file '%s' for writing! Error : %s\n", file_name.c_str (), strerror(errno)); 
@@ -1296,6 +1358,15 @@ int
 pcl::PCDWriter::writeBinary (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
                              const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation)
 {
+  return writeBinary (pcl_fs::path (file_name), cloud, origin, orientation);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDWriter::writeBinary (const pcl_fs::path &path, const pcl::PCLPointCloud2 &cloud,
+                             const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation)
+{
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.data.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeBinary] Input point cloud has no data!\n");
@@ -1314,7 +1385,7 @@ pcl::PCDWriter::writeBinary (const std::string &file_name, const pcl::PCLPointCl
   const auto data_idx = static_cast<unsigned int> (oss.tellp ());
 
 #ifdef _WIN32
-  HANDLE h_native_file = CreateFile (file_name.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  HANDLE h_native_file = CreateFileW (path.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (h_native_file == INVALID_HANDLE_VALUE)
   {
     PCL_ERROR ("[pcl::PCDWriter::writeBinary] Error during CreateFile (%s)!\n", file_name.c_str());
@@ -1325,7 +1396,7 @@ pcl::PCDWriter::writeBinary (const std::string &file_name, const pcl::PCLPointCl
   setLockingPermissions (file_name, file_lock);
 
 #else
-  int fd = io::raw_open (file_name.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  int fd = io::raw_open (path.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
   if (fd < 0)
   {
     PCL_ERROR ("[pcl::PCDWriter::writeBinary] Error during open (%s)!\n", file_name.c_str());
@@ -1527,6 +1598,15 @@ int
 pcl::PCDWriter::writeBinaryCompressed (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
                                        const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation)
 {
+  return writeBinaryCompressed (pcl_fs::path (file_name), cloud, origin, orientation);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+int
+pcl::PCDWriter::writeBinaryCompressed (const pcl_fs::path &path, const pcl::PCLPointCloud2 &cloud,
+                                       const Eigen::Vector4f &origin, const Eigen::Quaternionf &orientation)
+{
+  const auto& file_name = io::detail::pcdFileName (path);
   // Format output
   std::ostringstream oss;
   int status = writeBinaryCompressed (oss, cloud, origin, orientation);
@@ -1538,14 +1618,14 @@ pcl::PCDWriter::writeBinaryCompressed (const std::string &file_name, const pcl::
   std::string ostr = oss.str ();
 
 #ifdef _WIN32
-  HANDLE h_native_file = CreateFile (file_name.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  HANDLE h_native_file = CreateFileW (path.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (h_native_file == INVALID_HANDLE_VALUE)
   {
     PCL_ERROR ("[pcl::PCDWriter::writeBinaryCompressed] Error during CreateFile (%s)!\n", file_name.c_str ());
     return (-1);
   }
 #else
-  int fd = io::raw_open (file_name.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  int fd = io::raw_open (path.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
   if (fd < 0)
   {
     PCL_ERROR ("[pcl::PCDWriter::writeBinaryCompressed] Error during open (%s)!\n", file_name.c_str ());

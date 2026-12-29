@@ -42,12 +42,15 @@
 #include <pcl/memory.h>
 #include <pcl/pcl_macros.h>
 #include <pcl/point_cloud.h>
+#include <pcl/common/pcl_filesystem.h>
 #include <pcl/io/file_io.h>
 #include <boost/interprocess/sync/file_lock.hpp> // for file_lock
 
 namespace pcl
 {
   /** \brief Point Cloud Data (PCD) file format reader.
+    * \note On Windows, use a wide string or a native pcl_fs::path for file names
+    * outside the system code page. Narrow strings retain their usual encoding.
     * \author Radu B. Rusu
     * \ingroup io
     */
@@ -148,6 +151,21 @@ namespace pcl
                   Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version,
                   int &data_type, unsigned int &data_idx, const int offset = 0) override;
 
+      /** \overload */
+      int
+      readHeader (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud,
+                  Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version,
+                  int &data_type, unsigned int &data_idx, const int offset = 0);
+
+      /** \overload */
+      inline int
+      readHeader (const char *file_name, pcl::PCLPointCloud2 &cloud,
+                  Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version,
+                  int &data_type, unsigned int &data_idx, const int offset = 0)
+      {
+        return readHeader (std::string (file_name), cloud, origin, orientation, pcd_version, data_type, data_idx, offset);
+      }
+
 
       /** \brief Read a point cloud data header from a PCD file.
         *
@@ -175,6 +193,17 @@ namespace pcl
         */
       int
       readHeader (const std::string &file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0);
+
+      /** \overload */
+      int
+      readHeader (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0);
+
+      /** \overload */
+      inline int
+      readHeader (const char *file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0)
+      {
+        return readHeader (std::string (file_name), cloud, offset);
+      }
 
       /** \brief Read the point cloud data (body) from a PCD stream.
         *
@@ -236,6 +265,19 @@ namespace pcl
       read (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
             Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version, const int offset = 0) override;
 
+      /** \overload */
+      int
+      read (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud,
+            Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version, const int offset = 0);
+
+      /** \overload */
+      inline int
+      read (const char *file_name, pcl::PCLPointCloud2 &cloud,
+            Eigen::Vector4f &origin, Eigen::Quaternionf &orientation, int &pcd_version, const int offset = 0)
+      {
+        return read (std::string (file_name), cloud, origin, orientation, pcd_version, offset);
+      }
+
       /** \brief Read a point cloud data from a PCD (PCD_V6) and store it into a pcl/PCLPointCloud2.
         *
         * \note This function is provided for backwards compatibility only and
@@ -259,6 +301,17 @@ namespace pcl
       int
       read (const std::string &file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0);
 
+      /** \overload */
+      int
+      read (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0);
+
+      /** \overload */
+      inline int
+      read (const char *file_name, pcl::PCLPointCloud2 &cloud, const int offset = 0)
+      {
+        return read (std::string (file_name), cloud, offset);
+      }
+
       /** \brief Read a point cloud data from any PCD file, and convert it to the given template format.
         * \param[in] file_name the name of the file containing the actual PointCloud data
         * \param[out] cloud the resultant PointCloud message read from disk
@@ -274,7 +327,7 @@ namespace pcl
         *  * == 0 on success
         */
       template<typename PointT> int
-      read (const std::string &file_name, pcl::PointCloud<PointT> &cloud, const int offset = 0)
+      read (const pcl_fs::path &file_name, pcl::PointCloud<PointT> &cloud, const int offset = 0)
       {
         pcl::PCLPointCloud2 blob;
         int pcd_version;
@@ -288,10 +341,32 @@ namespace pcl
         return (res);
       }
 
+      /** \overload */
+      template <typename PointT> inline int
+      read (const std::string &file_name, pcl::PointCloud<PointT> &cloud, const int offset = 0)
+      {
+        return FileReader::read (file_name, cloud, offset);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      read (const char *file_name, pcl::PointCloud<PointT> &cloud, const int offset = 0)
+      {
+        return read (std::string (file_name), cloud, offset);
+      }
+
       PCL_MAKE_ALIGNED_OPERATOR_NEW
+
+    private:
+      template <typename FileName> int
+      readImpl (const FileName &name, pcl::PCLPointCloud2 &cloud,
+                Eigen::Vector4f &origin, Eigen::Quaternionf &orientation,
+                int &pcd_version, int offset);
   };
 
   /** \brief Point Cloud Data (PCD) file format writer.
+    * \note As with PCDReader, use a native pcl_fs::path or a wide string on
+    * Windows when the file name cannot be represented in the system code page.
     * \author Radu Bogdan Rusu
     * \ingroup io
     */
@@ -392,6 +467,23 @@ namespace pcl
                   const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
                   const int precision = 8);
 
+      /** \overload */
+      int
+      writeASCII (const pcl_fs::path &file_name, const pcl::PCLPointCloud2 &cloud,
+                  const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                  const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+                  const int precision = 8);
+
+      /** \overload */
+      inline int
+      writeASCII (const char *file_name, const pcl::PCLPointCloud2 &cloud,
+                  const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                  const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+                  const int precision = 8)
+      {
+        return writeASCII (std::string (file_name), cloud, origin, orientation, precision);
+      }
+
       /** \brief Save point cloud data to a PCD file containing n-D points, in BINARY format
         * \param[in] file_name the output file name
         * \param[in] cloud the point cloud data message
@@ -402,6 +494,21 @@ namespace pcl
       writeBinary (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
                    const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
                    const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ());
+
+      /** \overload */
+      int
+      writeBinary (const pcl_fs::path &file_name, const pcl::PCLPointCloud2 &cloud,
+                   const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                   const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ());
+
+      /** \overload */
+      inline int
+      writeBinary (const char *file_name, const pcl::PCLPointCloud2 &cloud,
+                   const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                   const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ())
+      {
+        return writeBinary (std::string (file_name), cloud, origin, orientation);
+      }
 
       /** \brief Save point cloud data to a std::ostream containing n-D points, in BINARY format
         * \param[out] os the stream into which to write the data
@@ -428,6 +535,21 @@ namespace pcl
       writeBinaryCompressed (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
                              const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
                              const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ());
+
+      /** \overload */
+      int
+      writeBinaryCompressed (const pcl_fs::path &file_name, const pcl::PCLPointCloud2 &cloud,
+                             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ());
+
+      /** \overload */
+      inline int
+      writeBinaryCompressed (const char *file_name, const pcl::PCLPointCloud2 &cloud,
+                             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity ())
+      {
+        return writeBinaryCompressed (std::string (file_name), cloud, origin, orientation);
+      }
 
       /** \brief Save point cloud data to a std::ostream containing n-D points, in BINARY_COMPRESSED format
         * \param[out] os the stream into which to write the data
@@ -467,9 +589,29 @@ namespace pcl
              const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
              const bool binary = false) override
       {
+        return write (pcl_fs::path (file_name), cloud, origin, orientation, binary);
+      }
+
+      /** \overload */
+      inline int
+      write (const pcl_fs::path &file_name, const pcl::PCLPointCloud2 &cloud,
+             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+             const bool binary = false)
+      {
         if (binary)
           return (writeBinary (file_name, cloud, origin, orientation));
         return (writeASCII (file_name, cloud, origin, orientation, 8));
+      }
+
+      /** \overload */
+      inline int
+      write (const char *file_name, const pcl::PCLPointCloud2 &cloud,
+             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+             const bool binary = false)
+      {
+        return write (std::string (file_name), cloud, origin, orientation, binary);
       }
 
       /** \brief Save point cloud data to a PCD file containing n-D points
@@ -488,7 +630,7 @@ namespace pcl
         * future versions of PCL.
         */
       inline int
-      write (const std::string &file_name, const pcl::PCLPointCloud2::ConstPtr &cloud,
+      write (const pcl_fs::path &file_name, const pcl::PCLPointCloud2::ConstPtr &cloud,
              const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
              const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
              const bool binary = false)
@@ -496,13 +638,49 @@ namespace pcl
         return (write (file_name, *cloud, origin, orientation, binary));
       }
 
+      /** \overload */
+      inline int
+      write (const std::string &file_name, const pcl::PCLPointCloud2::ConstPtr &cloud,
+             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+             const bool binary = false)
+      {
+        return write (file_name, *cloud, origin, orientation, binary);
+      }
+
+      /** \overload */
+      inline int
+      write (const char *file_name, const pcl::PCLPointCloud2::ConstPtr &cloud,
+             const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+             const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+             const bool binary = false)
+      {
+        return write (file_name, *cloud, origin, orientation, binary);
+      }
+
       /** \brief Save point cloud data to a PCD file containing n-D points, in BINARY format
         * \param[in] file_name the output file name
         * \param[in] cloud the point cloud data message
         */
       template <typename PointT> int
-      writeBinary (const std::string &file_name,
+      writeBinary (const pcl_fs::path &file_name,
                    const pcl::PointCloud<PointT> &cloud);
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinary (const std::string &file_name,
+                   const pcl::PointCloud<PointT> &cloud)
+      {
+        return writeBinary (pcl_fs::path (file_name), cloud);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinary (const char *file_name,
+                   const pcl::PointCloud<PointT> &cloud)
+      {
+        return writeBinary (pcl_fs::path (file_name), cloud);
+      }
 
       /** \brief Save point cloud data to a binary comprssed PCD file
         * \param[in] file_name the output file name
@@ -513,8 +691,24 @@ namespace pcl
         * 0 on success
         */
       template <typename PointT> int
-      writeBinaryCompressed (const std::string &file_name,
+      writeBinaryCompressed (const pcl_fs::path &file_name,
                              const pcl::PointCloud<PointT> &cloud);
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinaryCompressed (const std::string &file_name,
+                             const pcl::PointCloud<PointT> &cloud)
+      {
+        return writeBinaryCompressed (pcl_fs::path (file_name), cloud);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinaryCompressed (const char *file_name,
+                             const pcl::PointCloud<PointT> &cloud)
+      {
+        return writeBinaryCompressed (pcl_fs::path (file_name), cloud);
+      }
 
       /** \brief Save point cloud data to a PCD file containing n-D points, in BINARY format
         * \param[in] file_name the output file name
@@ -522,9 +716,27 @@ namespace pcl
         * \param[in] indices the set of point indices that we want written to disk
         */
       template <typename PointT> int
-      writeBinary (const std::string &file_name,
+      writeBinary (const pcl_fs::path &file_name,
                    const pcl::PointCloud<PointT> &cloud,
                    const pcl::Indices &indices);
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinary (const std::string &file_name,
+                   const pcl::PointCloud<PointT> &cloud,
+                   const pcl::Indices &indices)
+      {
+        return writeBinary (pcl_fs::path (file_name), cloud, indices);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeBinary (const char *file_name,
+                   const pcl::PointCloud<PointT> &cloud,
+                   const pcl::Indices &indices)
+      {
+        return writeBinary (pcl_fs::path (file_name), cloud, indices);
+      }
 
       /** \brief Save point cloud data to a PCD file containing n-D points, in ASCII format
         * \param[in] file_name the output file name
@@ -532,9 +744,27 @@ namespace pcl
         * \param[in] precision the specified output numeric stream precision (default: 8)
         */
       template <typename PointT> int
-      writeASCII (const std::string &file_name,
+      writeASCII (const pcl_fs::path &file_name,
                   const pcl::PointCloud<PointT> &cloud,
                   const int precision = 8);
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeASCII (const std::string &file_name,
+                  const pcl::PointCloud<PointT> &cloud,
+                  const int precision = 8)
+      {
+        return writeASCII (pcl_fs::path (file_name), cloud, precision);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeASCII (const char *file_name,
+                  const pcl::PointCloud<PointT> &cloud,
+                  const int precision = 8)
+      {
+        return writeASCII (pcl_fs::path (file_name), cloud, precision);
+      }
 
        /** \brief Save point cloud data to a PCD file containing n-D points, in ASCII format
         * \param[in] file_name the output file name
@@ -543,10 +773,30 @@ namespace pcl
         * \param[in] precision the specified output numeric stream precision (default: 8)
         */
       template <typename PointT> int
-      writeASCII (const std::string &file_name,
+      writeASCII (const pcl_fs::path &file_name,
                   const pcl::PointCloud<PointT> &cloud,
                   const pcl::Indices &indices,
                   const int precision = 8);
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeASCII (const std::string &file_name,
+                  const pcl::PointCloud<PointT> &cloud,
+                  const pcl::Indices &indices,
+                  const int precision = 8)
+      {
+        return writeASCII (pcl_fs::path (file_name), cloud, indices, precision);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      writeASCII (const char *file_name,
+                  const pcl::PointCloud<PointT> &cloud,
+                  const pcl::Indices &indices,
+                  const int precision = 8)
+      {
+        return writeASCII (pcl_fs::path (file_name), cloud, indices, precision);
+      }
 
       /** \brief Save point cloud data to a PCD file containing n-D points
         * \param[in] file_name the output file name
@@ -562,13 +812,31 @@ namespace pcl
         * future versions of PCL.
         */
       template<typename PointT> inline int
-      write (const std::string &file_name,
+      write (const pcl_fs::path &file_name,
              const pcl::PointCloud<PointT> &cloud,
              const bool binary = false)
       {
         if (binary)
           return (writeBinary<PointT> (file_name, cloud));
         return (writeASCII<PointT> (file_name, cloud));
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      write (const std::string &file_name,
+             const pcl::PointCloud<PointT> &cloud,
+             const bool binary = false)
+      {
+        return write (pcl_fs::path (file_name), cloud, binary);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      write (const char *file_name,
+             const pcl::PointCloud<PointT> &cloud,
+             const bool binary = false)
+      {
+        return write (pcl_fs::path (file_name), cloud, binary);
       }
 
       /** \brief Save point cloud data to a PCD file containing n-D points
@@ -586,7 +854,7 @@ namespace pcl
         * future versions of PCL.
         */
       template<typename PointT> inline int
-      write (const std::string &file_name,
+      write (const pcl_fs::path &file_name,
              const pcl::PointCloud<PointT> &cloud,
              const pcl::Indices &indices,
              bool binary = false)
@@ -594,6 +862,26 @@ namespace pcl
         if (binary)
           return (writeBinary<PointT> (file_name, cloud, indices));
         return (writeASCII<PointT> (file_name, cloud, indices));
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      write (const std::string &file_name,
+             const pcl::PointCloud<PointT> &cloud,
+             const pcl::Indices &indices,
+             bool binary = false)
+      {
+        return write (pcl_fs::path (file_name), cloud, indices, binary);
+      }
+
+      /** \overload */
+      template <typename PointT> inline int
+      write (const char *file_name,
+             const pcl::PointCloud<PointT> &cloud,
+             const pcl::Indices &indices,
+             bool binary = false)
+      {
+        return write (pcl_fs::path (file_name), cloud, indices, binary);
       }
 
     protected:
@@ -630,10 +918,24 @@ namespace pcl
       * \ingroup io
       */
     inline int
-    loadPCDFile (const std::string &file_name, pcl::PCLPointCloud2 &cloud)
+    loadPCDFile (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud)
     {
       pcl::PCDReader p;
       return (p.read (file_name, cloud));
+    }
+
+    /** \overload */
+    inline int
+    loadPCDFile (const std::string &file_name, pcl::PCLPointCloud2 &cloud)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud);
+    }
+
+    /** \overload */
+    inline int
+    loadPCDFile (const char *file_name, pcl::PCLPointCloud2 &cloud)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud);
     }
 
     /** \brief Load any PCD file into a templated PointCloud type.
@@ -645,12 +947,28 @@ namespace pcl
       * \ingroup io
       */
     inline int
-    loadPCDFile (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
+    loadPCDFile (const pcl_fs::path &file_name, pcl::PCLPointCloud2 &cloud,
                  Eigen::Vector4f &origin, Eigen::Quaternionf &orientation)
     {
       pcl::PCDReader p;
       int pcd_version;
       return (p.read (file_name, cloud, origin, orientation, pcd_version));
+    }
+
+    /** \overload */
+    inline int
+    loadPCDFile (const std::string &file_name, pcl::PCLPointCloud2 &cloud,
+                 Eigen::Vector4f &origin, Eigen::Quaternionf &orientation)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud, origin, orientation);
+    }
+
+    /** \overload */
+    inline int
+    loadPCDFile (const char *file_name, pcl::PCLPointCloud2 &cloud,
+                 Eigen::Vector4f &origin, Eigen::Quaternionf &orientation)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud, origin, orientation);
     }
 
     /** \brief Load any PCD file into a templated PointCloud type
@@ -659,10 +977,24 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> inline int
-    loadPCDFile (const std::string &file_name, pcl::PointCloud<PointT> &cloud)
+    loadPCDFile (const pcl_fs::path &file_name, pcl::PointCloud<PointT> &cloud)
     {
       pcl::PCDReader p;
       return (p.read (file_name, cloud));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    loadPCDFile (const std::string &file_name, pcl::PointCloud<PointT> &cloud)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    loadPCDFile (const char *file_name, pcl::PointCloud<PointT> &cloud)
+    {
+      return loadPCDFile (pcl_fs::path (file_name), cloud);
     }
 
     /** \brief Save point cloud data to a PCD file containing n-D points
@@ -681,13 +1013,33 @@ namespace pcl
       * \ingroup io
       */
     inline int
-    savePCDFile (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
+    savePCDFile (const pcl_fs::path &file_name, const pcl::PCLPointCloud2 &cloud,
                  const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
                  const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
                  const bool binary_mode = false)
     {
       PCDWriter w;
       return (w.write (file_name, cloud, origin, orientation, binary_mode));
+    }
+
+    /** \overload */
+    inline int
+    savePCDFile (const std::string &file_name, const pcl::PCLPointCloud2 &cloud,
+                 const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                 const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+                 const bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, origin, orientation, binary_mode);
+    }
+
+    /** \overload */
+    inline int
+    savePCDFile (const char *file_name, const pcl::PCLPointCloud2 &cloud,
+                 const Eigen::Vector4f &origin = Eigen::Vector4f::Zero (),
+                 const Eigen::Quaternionf &orientation = Eigen::Quaternionf::Identity (),
+                 const bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, origin, orientation, binary_mode);
     }
 
     /** \brief Templated version for saving point cloud data to a PCD file
@@ -705,10 +1057,24 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> inline int
-    savePCDFile (const std::string &file_name, const pcl::PointCloud<PointT> &cloud, bool binary_mode = false)
+    savePCDFile (const pcl_fs::path &file_name, const pcl::PointCloud<PointT> &cloud, bool binary_mode = false)
     {
       PCDWriter w;
       return (w.write<PointT> (file_name, cloud, binary_mode));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFile (const std::string &file_name, const pcl::PointCloud<PointT> &cloud, bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, binary_mode);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFile (const char *file_name, const pcl::PointCloud<PointT> &cloud, bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, binary_mode);
     }
 
     /**
@@ -728,10 +1094,24 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> inline int
-    savePCDFileASCII (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    savePCDFileASCII (const pcl_fs::path &file_name, const pcl::PointCloud<PointT> &cloud)
     {
       PCDWriter w;
       return (w.write<PointT> (file_name, cloud, false));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileASCII (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileASCII (pcl_fs::path (file_name), cloud);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileASCII (const char *file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileASCII (pcl_fs::path (file_name), cloud);
     }
 
     /**
@@ -744,10 +1124,24 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> inline int
-    savePCDFileBinary (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    savePCDFileBinary (const pcl_fs::path &file_name, const pcl::PointCloud<PointT> &cloud)
     {
       PCDWriter w;
       return (w.write<PointT> (file_name, cloud, true));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileBinary (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileBinary (pcl_fs::path (file_name), cloud);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileBinary (const char *file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileBinary (pcl_fs::path (file_name), cloud);
     }
 
     /**
@@ -768,7 +1162,7 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> int
-    savePCDFile (const std::string &file_name,
+    savePCDFile (const pcl_fs::path &file_name,
                  const pcl::PointCloud<PointT> &cloud,
                  const pcl::Indices &indices,
                  const bool binary_mode = false)
@@ -776,6 +1170,26 @@ namespace pcl
       // Save the data
       PCDWriter w;
       return (w.write<PointT> (file_name, cloud, indices, binary_mode));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFile (const std::string &file_name,
+                 const pcl::PointCloud<PointT> &cloud,
+                 const pcl::Indices &indices,
+                 const bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, indices, binary_mode);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFile (const char *file_name,
+                 const pcl::PointCloud<PointT> &cloud,
+                 const pcl::Indices &indices,
+                 const bool binary_mode = false)
+    {
+      return savePCDFile (pcl_fs::path (file_name), cloud, indices, binary_mode);
     }
 
 
@@ -789,10 +1203,24 @@ namespace pcl
       * \ingroup io
       */
     template<typename PointT> inline int
-    savePCDFileBinaryCompressed (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    savePCDFileBinaryCompressed (const pcl_fs::path &file_name, const pcl::PointCloud<PointT> &cloud)
     {
       PCDWriter w;
       return (w.writeBinaryCompressed<PointT> (file_name, cloud));
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileBinaryCompressed (const std::string &file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileBinaryCompressed (pcl_fs::path (file_name), cloud);
+    }
+
+    /** \overload */
+    template <typename PointT> inline int
+    savePCDFileBinaryCompressed (const char *file_name, const pcl::PointCloud<PointT> &cloud)
+    {
+      return savePCDFileBinaryCompressed (pcl_fs::path (file_name), cloud);
     }
 
   }

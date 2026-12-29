@@ -41,6 +41,9 @@
 #define PCL_IO_PCD_IO_IMPL_H_
 
 #include <boost/algorithm/string/trim.hpp> // for trim
+#ifdef _WIN32
+#include <filesystem>
+#endif
 #include <fstream>
 #include <limits>
 #include <sstream>
@@ -55,6 +58,18 @@
 #include <pcl/io/lzf.h>
 
 namespace pcl::io::detail {
+// Diagnostics and POSIX locking need a narrow string. File opens use the native path.
+inline decltype(auto)
+pcdFileName(const pcl_fs::path& path)
+{
+#ifdef _WIN32
+  const auto utf8 = std::filesystem::path(path.native()).u8string();
+  return std::string(utf8.begin(), utf8.end());
+#else
+  return path.native();
+#endif
+}
+
 inline std::string
 formatPCDViewpoint(const Eigen::Vector4f& origin, const Eigen::Quaternionf& orientation)
 {
@@ -121,9 +136,10 @@ pcl::PCDWriter::generateHeader (const pcl::PointCloud<PointT> &cloud, const int 
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename PointT> int
-pcl::PCDWriter::writeBinary (const std::string &file_name, 
+pcl::PCDWriter::writeBinary (const pcl_fs::path &path,
                              const pcl::PointCloud<PointT> &cloud)
 {
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeBinary] Input point cloud has no data!\n");
@@ -134,13 +150,13 @@ pcl::PCDWriter::writeBinary (const std::string &file_name,
   const auto data_idx = static_cast<unsigned int> (oss.tellp ());
 
 #ifdef _WIN32
-  HANDLE h_native_file = CreateFileA (file_name.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  HANDLE h_native_file = CreateFileW (path.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (h_native_file == INVALID_HANDLE_VALUE)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinary] Error during CreateFile!");
   }
 #else
-  int fd = io::raw_open (file_name.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  int fd = io::raw_open (path.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
   if (fd < 0)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinary] Error during open!");
@@ -259,9 +275,10 @@ pcl::PCDWriter::writeBinary (const std::string &file_name,
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename PointT> int
-pcl::PCDWriter::writeBinaryCompressed (const std::string &file_name, 
+pcl::PCDWriter::writeBinaryCompressed (const pcl_fs::path &path,
                                        const pcl::PointCloud<PointT> &cloud)
 {
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeBinaryCompressed] Input point cloud has no data!\n");
@@ -272,13 +289,13 @@ pcl::PCDWriter::writeBinaryCompressed (const std::string &file_name,
   const auto data_idx = static_cast<unsigned int> (oss.tellp ());
 
 #ifdef _WIN32
-  HANDLE h_native_file = CreateFileA (file_name.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  HANDLE h_native_file = CreateFileW (path.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (h_native_file == INVALID_HANDLE_VALUE)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinaryCompressed] Error during CreateFile!");
   }
 #else
-  int fd = io::raw_open (file_name.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  int fd = io::raw_open (path.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
   if (fd < 0)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinaryCompressed] Error during open!");
@@ -457,9 +474,10 @@ pcl::PCDWriter::writeBinaryCompressed (const std::string &file_name,
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename PointT> int
-pcl::PCDWriter::writeASCII (const std::string &file_name, const pcl::PointCloud<PointT> &cloud, 
+pcl::PCDWriter::writeASCII (const pcl_fs::path &path, const pcl::PointCloud<PointT> &cloud,
                             const int precision)
 {
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeASCII] Input point cloud has no data!\n");
@@ -471,7 +489,7 @@ pcl::PCDWriter::writeASCII (const std::string &file_name, const pcl::PointCloud<
   }
 
   std::ofstream fs;
-  fs.open (file_name.c_str (), std::ios::binary);      // Open file
+  fs.open (path.c_str (), std::ios::binary);      // Open file
   
   if (!fs.is_open () || fs.fail ())
   {
@@ -628,10 +646,11 @@ pcl::PCDWriter::writeASCII (const std::string &file_name, const pcl::PointCloud<
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename PointT> int
-pcl::PCDWriter::writeBinary (const std::string &file_name, 
+pcl::PCDWriter::writeBinary (const pcl_fs::path &path,
                              const pcl::PointCloud<PointT> &cloud, 
                              const pcl::Indices &indices)
 {
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.empty () || indices.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeBinary] Input point cloud has no data or empty indices given!\n");
@@ -642,13 +661,13 @@ pcl::PCDWriter::writeBinary (const std::string &file_name,
   const auto data_idx = static_cast<unsigned int> (oss.tellp ());
 
 #ifdef _WIN32
-  HANDLE h_native_file = CreateFileA (file_name.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+  HANDLE h_native_file = CreateFileW (path.c_str (), GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (h_native_file == INVALID_HANDLE_VALUE)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinary] Error during CreateFile!");
   }
 #else
-  int fd = io::raw_open (file_name.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+  int fd = io::raw_open (path.c_str (), O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
   if (fd < 0)
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeBinary] Error during open!");
@@ -759,11 +778,12 @@ pcl::PCDWriter::writeBinary (const std::string &file_name,
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename PointT> int
-pcl::PCDWriter::writeASCII (const std::string &file_name, 
+pcl::PCDWriter::writeASCII (const pcl_fs::path &path,
                             const pcl::PointCloud<PointT> &cloud, 
                             const pcl::Indices &indices,
                             const int precision)
 {
+  const auto& file_name = io::detail::pcdFileName (path);
   if (cloud.empty () || indices.empty ())
   {
     PCL_WARN ("[pcl::PCDWriter::writeASCII] Input point cloud has no data or empty indices given!\n");
@@ -775,7 +795,7 @@ pcl::PCDWriter::writeASCII (const std::string &file_name,
   }
 
   std::ofstream fs;
-  fs.open (file_name.c_str (), std::ios::binary);      // Open file
+  fs.open (path.c_str (), std::ios::binary);      // Open file
   if (!fs.is_open () || fs.fail ())
   {
     throw pcl::IOException ("[pcl::PCDWriter::writeASCII] Could not open file for writing!");

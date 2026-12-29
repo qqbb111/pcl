@@ -42,6 +42,7 @@
 #include <pcl/type_traits.h>
 #include <pcl/point_types.h>
 #include <pcl/common/io.h>
+#include <pcl/common/pcl_filesystem.h>
 #include <pcl/console/print.h>
 #include <pcl/io/auto_io.h>
 #include <pcl/io/pcd_io.h>
@@ -999,6 +1000,48 @@ TEST (PCL, PCDReaderWriterASCIIColorPrecision)
 
   remove ("temp_binary_color.pcd");
   remove ("temp_ascii_color.pcd");
+}
+
+TEST(PCL, PCDNativeFileName)
+{
+#ifdef _WIN32
+  // Include a supplementary character even when the system code page supports CJK.
+  const pcl_fs::path path(L"test_\u70b9\u7fa4_\U0001f4f7.pcd");
+#else
+  const pcl_fs::path path("test_\xe7\x82\xb9\xe7\xbe\xa4_\xf0\x9f\x93\xb7.pcd");
+#endif
+  PointCloud<PointXYZ> cloud;
+  cloud.push_back(PointXYZ(1.f, 2.f, 3.f));
+  cloud.push_back(PointXYZ(4.f, 5.f, 6.f));
+  PCLPointCloud2 blob;
+  toPCLPointCloud2(cloud, blob);
+
+  const auto check = [&] {
+    ASSERT_TRUE(pcl_fs::exists(path));
+    PCLPointCloud2 header;
+    EXPECT_EQ(PCDReader().readHeader(path, header), 0);
+    EXPECT_EQ(header.width, cloud.width);
+    PointCloud<PointXYZ> result;
+    const int status = loadPCDFile(path, result);
+    EXPECT_TRUE(pcl_fs::remove(path));
+    ASSERT_EQ(status, 0);
+    ASSERT_EQ(result.size(), cloud.size());
+    for (std::size_t i = 0; i < cloud.size(); ++i)
+      EXPECT_EQ(result[i].getVector3fMap(), cloud[i].getVector3fMap());
+  };
+
+  ASSERT_EQ(savePCDFileASCII(path, cloud), 0);
+  check();
+  ASSERT_EQ(savePCDFileBinary(path, cloud), 0);
+  check();
+  ASSERT_EQ(savePCDFileBinaryCompressed(path, cloud), 0);
+  check();
+  ASSERT_EQ(savePCDFile(path, blob), 0);
+  check();
+  ASSERT_EQ(PCDWriter().writeBinary(path, blob), 0);
+  check();
+  ASSERT_EQ(PCDWriter().writeBinaryCompressed(path, blob), 0);
+  check();
 }
 
 TEST(PCL, PCDViewpointPrecision)

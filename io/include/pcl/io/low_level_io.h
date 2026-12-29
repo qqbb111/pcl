@@ -86,6 +86,16 @@ namespace pcl
       return ::_open(pathname, flags | _O_BINARY);
     }
 
+    inline int raw_open(const wchar_t * pathname, int flags, int mode)
+    {
+      return ::_wopen(pathname, flags | _O_BINARY, mode);
+    }
+
+    inline int raw_open(const wchar_t * pathname, int flags)
+    {
+      return ::_wopen(pathname, flags | _O_BINARY);
+    }
+
     inline int raw_close(int fd)
     {
       return ::_close(fd);
